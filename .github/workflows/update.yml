@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 25
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -93,6 +93,17 @@ jobs:
 
       - id: deploy
         if: steps.fresh.outputs.skip != 'true'
+        # GitHub sometimes cannot find the upload it was just given ("No artifacts named github-pages");
+        # about 1 run in 12 since November. Wait and try once more before calling the run failed.
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before retrying the publish
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+
+      - id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       - name: Fail the run if the update bot failed
